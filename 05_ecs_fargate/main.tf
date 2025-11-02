@@ -243,3 +243,17 @@ output "alb_dns_name" {
   value       = aws_lb.myapp_alb.dns_name
   description = "The DNS name of the Application Load Balancer"
 }
+
+resource "aws_ecr_repository" "node_app" {
+  name                 = "node-app"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  tags = {
+    "Name"      = "node_app"
+    "Terraform" = "true"
+  }
+}
