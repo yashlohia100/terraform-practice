@@ -167,11 +167,56 @@ resource "aws_ecs_task_definition" "nginx_task" {
   }
 }
 
+resource "aws_lb" "myapp_alb" {
+  name               = "myapp-alb"
+  internal           = false
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.ecs_sg.id]
+  subnets            = [aws_subnet.myapp_subnet_public_a.id, aws_subnet.myapp_subnet_public_b.id]
+
+  tags = {
+    "Name"      = "myapp_alb"
+    "Terraform" = "true"
+  }
+}
+
+resource "aws_lb_target_group" "myapp_tg" {
+  name        = "myapp-tg"
+  port        = 80
+  protocol    = "HTTP"
+  vpc_id      = aws_vpc.myapp_vpc.id
+  target_type = "ip"
+
+  health_check {
+    path                = "/"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
+
+  tags = {
+    "Name"      = "myapp_tg"
+    "Terraform" = "true"
+  }
+}
+
+resource "aws_lb_listener" "myapp_listener" {
+  load_balancer_arn = aws_lb.myapp_alb.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.myapp_tg.arn
+  }
+}
+
 resource "aws_ecs_service" "nginx_service" {
   name            = "nginx-service"
   cluster         = aws_ecs_cluster.myapp_cluster.id
   task_definition = aws_ecs_task_definition.nginx_task.arn
-  desired_count   = 1
+  desired_count   = 2
   launch_type     = "FARGATE"
 
   network_configuration {
@@ -180,8 +225,21 @@ resource "aws_ecs_service" "nginx_service" {
     assign_public_ip = true
   }
 
+  load_balancer {
+    target_group_arn = aws_lb_target_group.myapp_tg.arn
+    container_name   = "nginx"
+    container_port   = 80
+  }
+
+  depends_on = [aws_lb_listener.myapp_listener]
+
   tags = {
     "Name"      = "nginx_service"
     "Terraform" = "true"
   }
+}
+
+output "alb_dns_name" {
+  value       = aws_lb.myapp_alb.dns_name
+  description = "The DNS name of the Application Load Balancer"
 }
