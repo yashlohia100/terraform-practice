@@ -166,3 +166,22 @@ resource "aws_ecs_task_definition" "nginx_task" {
     "Terraform" = "true"
   }
 }
+
+resource "aws_ecs_service" "nginx_service" {
+  name            = "nginx-service"
+  cluster         = aws_ecs_cluster.myapp_cluster.id
+  task_definition = aws_ecs_task_definition.nginx_task.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
+
+  network_configuration {
+    subnets          = [aws_subnet.myapp_subnet_public_a.id, aws_subnet.myapp_subnet_public_b.id]
+    security_groups  = [aws_security_group.ecs_sg.id]
+    assign_public_ip = true
+  }
+
+  tags = {
+    "Name"      = "nginx_service"
+    "Terraform" = "true"
+  }
+}
