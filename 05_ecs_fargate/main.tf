@@ -80,6 +80,14 @@ resource "aws_vpc_security_group_ingress_rule" "allow_http" {
   to_port           = 80
 }
 
+resource "aws_vpc_security_group_ingress_rule" "allow_node_port" {
+  security_group_id = aws_security_group.ecs_sg.id
+  ip_protocol       = "tcp"
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 8000
+  to_port           = 8000
+}
+
 resource "aws_vpc_security_group_egress_rule" "allow_all" {
   security_group_id = aws_security_group.ecs_sg.id
   ip_protocol       = "-1"
@@ -131,6 +139,7 @@ resource "aws_cloudwatch_log_group" "ecs_log_group" {
 }
 
 # Task Definition
+/*
 resource "aws_ecs_task_definition" "nginx_task" {
   family                   = "nginx-task"
   network_mode             = "awsvpc"
@@ -166,6 +175,43 @@ resource "aws_ecs_task_definition" "nginx_task" {
     "Terraform" = "true"
   }
 }
+*/
+
+resource "aws_ecs_task_definition" "node_app" {
+  family                   = "node-app-task"
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  cpu                      = "256"
+  memory                   = "512"
+  execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
+
+  container_definitions = jsonencode([
+    {
+      name      = "node-app"
+      image     = "${aws_ecr_repository.node_app.repository_url}:latest"
+      essential = true
+      portMappings = [
+        {
+          containerPort = 8000
+          hostPort      = 8000
+        }
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.ecs_log_group.name
+          awslogs-region        = var.aws_region
+          awslogs-stream-prefix = "node-app"
+        }
+      }
+    }
+  ])
+
+  tags = {
+    "Name"      = "node_app"
+    "Terraform" = "true"
+  }
+}
 
 resource "aws_lb" "myapp_alb" {
   name               = "myapp-alb"
@@ -182,7 +228,7 @@ resource "aws_lb" "myapp_alb" {
 
 resource "aws_lb_target_group" "myapp_tg" {
   name        = "myapp-tg"
-  port        = 80
+  port        = 8000
   protocol    = "HTTP"
   vpc_id      = aws_vpc.myapp_vpc.id
   target_type = "ip"
@@ -212,10 +258,10 @@ resource "aws_lb_listener" "myapp_listener" {
   }
 }
 
-resource "aws_ecs_service" "nginx_service" {
-  name            = "nginx-service"
+resource "aws_ecs_service" "node_app_service" {
+  name            = "node-app-service"
   cluster         = aws_ecs_cluster.myapp_cluster.id
-  task_definition = aws_ecs_task_definition.nginx_task.arn
+  task_definition = aws_ecs_task_definition.node_app.arn
   desired_count   = 2
   launch_type     = "FARGATE"
 
@@ -227,14 +273,14 @@ resource "aws_ecs_service" "nginx_service" {
 
   load_balancer {
     target_group_arn = aws_lb_target_group.myapp_tg.arn
-    container_name   = "nginx"
-    container_port   = 80
+    container_name   = "node-app"
+    container_port   = 8000
   }
 
   depends_on = [aws_lb_listener.myapp_listener]
 
   tags = {
-    "Name"      = "nginx_service"
+    "Name"      = "node_app_service"
     "Terraform" = "true"
   }
 }
