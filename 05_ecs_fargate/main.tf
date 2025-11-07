@@ -303,3 +303,30 @@ resource "aws_ecr_repository" "node_app" {
     "Terraform" = "true"
   }
 }
+
+resource "aws_appautoscaling_target" "ecs_target" {
+  service_namespace  = "ecs"
+  scalable_dimension = "ecs:service:DesiredCount"
+  min_capacity       = 1
+  max_capacity       = 5
+  resource_id        = "service/${aws_ecs_cluster.myapp_cluster.name}/${aws_ecs_service.node_app_service.name}"
+}
+
+resource "aws_appautoscaling_policy" "ecs_target_tracking_policy" {
+  name               = "ecs_target_tracking_policy"
+  service_namespace  = aws_appautoscaling_target.ecs_target.service_namespace
+  scalable_dimension = aws_appautoscaling_target.ecs_target.scalable_dimension
+  resource_id        = aws_appautoscaling_target.ecs_target.resource_id
+  policy_type        = "TargetTrackingScaling"
+
+  target_tracking_scaling_policy_configuration {
+    target_value = 50 # Maintain ~50% average CPU
+
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+
+    scale_in_cooldown  = 60 # seconds before scaling in again
+    scale_out_cooldown = 60 # seconds before scaling out again
+  }
+}
