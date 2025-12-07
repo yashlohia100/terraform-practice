@@ -1,3 +1,5 @@
 vpc_cidr_block    = "10.0.0.0/16"
 subnet_cidr_block = "10.0.10.0/24"
 ec2_instance_type = "t2.micro"
+aws_region        = "ap-south-1"
+aws_profile       = "myapp-dev"
