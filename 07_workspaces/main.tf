@@ -24,7 +24,7 @@ resource "aws_subnet" "myapp_subnet" {
     "Name"        = "myapp_subnet_${terraform.workspace}"
   }
 }
-
+/*
 # Create S3 bucket in each environment
 resource "aws_s3_bucket" "myapp_bucket" {
   bucket = "myapp-bucket-abcd-${terraform.workspace}"
@@ -46,7 +46,7 @@ resource "aws_instance" "myapp_ec2_instance" {
     "Name"        = "myapp_ec2_instance_${terraform.workspace}"
   }
 }
-
+*/
 # Create SQS queue in prod environment only
 resource "aws_sqs_queue" "myapp_sqs_queue" {
   count = terraform.workspace == "prod" ? 1 : 0
